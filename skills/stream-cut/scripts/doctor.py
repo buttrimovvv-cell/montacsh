@@ -256,6 +256,11 @@ def main():
         todo.append(f"faster-whisper: {install}")
     if backend == "whispercpp" and not checks.get("whisper-cli"):
         todo.append(f"whisper.cpp: {install}")
+        todo.append("либо, если возиться с whisper.cpp не хочется: "
+                    "pip install faster-whisper и поправь в config.json "
+                    '"backend": "faster-whisper", "device": "cpu", '
+                    '"compute_type": "int8" — медленнее Metal в 2–3 раза, '
+                    "но ставится одной командой")
 
     config = {
         "whisper": {"backend": backend, "model": model,
