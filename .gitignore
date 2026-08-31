@@ -1,0 +1,27 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# сборка .skill-пакета
+dist/
+
+# локальный выбор железа от doctor.py — своя на каждой машине
+skills/stream-cut/scripts/config.json
+
+# рабочие артефакты монтажа — рядом с записями, но на всякий случай
+edit/
+*.mp4
+*.m4a
+*.mkv
+*.mov
+*.srt
+!tests/**/*.srt
+
+.DS_Store
+Thumbs.db
+*.log
+.claude/worktrees/
