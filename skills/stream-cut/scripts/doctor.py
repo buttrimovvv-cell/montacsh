@@ -28,6 +28,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _common import add_nvidia_dll_dirs, setup_io  # noqa: E402
 from make_slide import find_browser  # noqa: E402
+from slides import find_deckcraft  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "config.json")
@@ -228,11 +229,12 @@ def main():
     print(f"\nВыбор Whisper: backend={backend}, модель={model}, device={device}"
           + (f", compute={compute}" if compute else ""))
 
-    checks, todo = {}, []
+    checks, todo, optional = {}, [], []
     checks["ffmpeg"] = have("ffmpeg")
     checks["ffprobe"] = have("ffprobe")
     checks["pillow"] = have_module("PIL")  # плашки и «карточные» раскладки
-    checks["chromium"] = bool(find_browser())  # рендер слайдов make_slide.py
+    checks["chromium"] = bool(find_browser())  # запасной рендер слайдов
+    checks["deckcraft"] = bool(find_deckcraft()) and have("node")  # слайды эфира
     if backend == "faster-whisper":
         checks["faster-whisper"] = have_module("faster_whisper")
     else:
@@ -251,7 +253,13 @@ def main():
         todo.append("Pillow (плашки callouts.py и раскладки frame_*): pip install pillow")
     if not checks["chromium"]:
         todo.append("браузер на движке Chromium (Chrome/Edge/Chromium) — им "
-                    "make_slide.py рендерит слайды; обычно уже стоит в системе")
+                    "рендерятся слайды; обычно уже стоит в системе")
+    if not checks["deckcraft"]:
+        optional.append(
+            "DeckCraft — фирменные слайды эфира (нужен Node 18+):\n"
+            "      claude plugin marketplace add buttrimovvv-cell/pressent_caude\n"
+            "      claude plugin install deckcraft@deckcraft\n"
+            "      без него слайды соберутся запасным рендером")
     if backend == "faster-whisper" and not checks.get("faster-whisper"):
         todo.append(f"faster-whisper: {install}")
     if backend == "whispercpp" and not checks.get("whisper-cli"):

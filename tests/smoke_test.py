@@ -14,6 +14,7 @@
 для SRT/плашек подкладывается синтетический word-level транскрипт.
 """
 import argparse
+import glob
 import json
 import os
 import shutil
@@ -144,6 +145,8 @@ def main():
 
 
 def run_all(work):  # noqa: PLR0915 — это тест, линейность тут ценнее
+    from importlib import import_module
+    sys.path.insert(0, SCRIPTS)
     comp, multi, slide, scenes = make_media(work)
     have_pil = sh([PY, "-c", "import PIL"]).returncode == 0
 
@@ -179,8 +182,6 @@ def run_all(work):  # noqa: PLR0915 — это тест, линейность т
           any(f.get("offset_s", 0) > 30 for f in invp["files"]))
 
     print("\n2. Раскладки")
-    from importlib import import_module
-    sys.path.insert(0, SCRIPTS)
     bl = import_module("build_layout")
     bad = []
     for mode in bl.MODES:
@@ -200,7 +201,65 @@ def run_all(work):  # noqa: PLR0915 — это тест, линейность т
     r = script("build_layout.py", "--mode", "frame_duo")
     check("CLI отладки работает для frame_*", r.returncode == 0, r.stderr[-120:])
 
-    print("\n2.5 Слайды")
+    print("\n2.5 Слайды: спека для DeckCraft")
+    slides_spec_dc = {
+        "title": "Монтаж эфиров агентом",
+        "thesis": "Рутину монтажа можно отдать агенту.",
+        "promise": "Зритель уносит рабочую схему.",
+        "style": "corporate-clarity", "zone": "none",
+        "slides": [
+            {"type": "list", "kicker": "С чего начать",
+             "title": "Четыре уровня владения ИИ",
+             "body": ["Ноль: спрашиваю в чате", "Три: работаю агентами"]},
+            {"type": "steps", "title": "Три шага монтажа", "zone": "left",
+             "body": ["Транскрибация", "План на утверждение", "Рендер"]},
+        ],
+    }
+    slides_mod = import_module("slides")
+    story, cover_added = slides_mod.build_story(slides_spec_dc, "efir")
+    check("DeckCraft получает обложку первым слайдом",
+          cover_added and story["slides"][0]["type"] == "cover")
+    check("зона спикера доезжает до story.json",
+          story["slides"][2]["speakerZone"] == "left"
+          and story["slides"][1]["speakerZone"] == "none")
+    check("слаг транслитерируется, а не схлопывается",
+          slides_mod.slug_of(slides_spec_dc, "x.json").startswith("montazh"),
+          slides_mod.slug_of(slides_spec_dc, "x.json"))
+    profile = slides_mod.build_profile(slides_spec_dc)
+    check("профиль DeckCraft: один формат 16x9",
+          profile["formats"] == ["16x9"] and profile["style"] == "corporate-clarity")
+
+    dc = slides_mod.find_deckcraft()
+    if dc and shutil.which("node"):
+        spec_path = os.path.join(work, "slides_dc.json")
+        json.dump(slides_spec_dc, open(spec_path, "w", encoding="utf-8"),
+                  ensure_ascii=False)
+        out_dir = os.path.join(work, "slides_dc")
+        r = script("slides.py", "build", "--spec", spec_path, "--out-dir", out_dir,
+                   "--project", os.path.join(work, "deck"))
+        pngs = sorted(glob.glob(os.path.join(out_dir, "*.png")))
+        check("DeckCraft собрал слайды эфира", len(pngs) == 3,
+              (r.stdout + r.stderr)[-200:])
+        if pngs:
+            sizes = {tuple(ffprobe(p, "stream=width,height", "v:0")[:2]) for p in pngs}
+            check("слайды DeckCraft 1920x1080", sizes == {("1920", "1080")}, str(sizes))
+            # в зоне спикера должен быть ровный фон: разброс яркости почти нулевой
+            out = sh(["ffmpeg", "-hide_banner", "-nostats", "-i", pngs[2], "-vf",
+                      "crop=600:1040:20:20,signalstats,metadata=print", "-f", "null",
+                      "-"]).stderr
+            def stat(key):
+                vals = [float(l.split("=")[-1]) for l in out.splitlines() if key in l]
+                return vals[0] if vals else None
+            ymin, ymax = stat("YMIN"), stat("YMAX")
+            check("зона спикера на слайде DeckCraft пуста",
+                  ymin is not None and ymax - ymin < 30, f"яркость {ymin}..{ymax}")
+        check("находки аудита показаны агенту, а не спрятаны в json",
+              "Находки сборки" in r.stdout or "Всё чисто" in r.stdout
+              or not pngs, r.stdout[-160:])
+    else:
+        skip("сборка слайдов через DeckCraft", "плагин или node не найдены")
+
+    print("\n2.6 Запасной рендер слайдов")
     if script("make_slide.py", "--check").returncode == 0:
         slides_spec = os.path.join(work, "slides.json")
         json.dump([{"name": "s_full", "title": "Четыре уровня владения ИИ",

@@ -77,6 +77,27 @@ pip install faster-whisper pillow
 им рендерятся слайды. На Windows и macOS он почти всегда уже есть; на «голом»
 Linux-сервере поставьте `sudo apt install chromium-browser`.
 
+## Шаг 4.5. DeckCraft для слайдов (рекомендуется)
+
+Слайды эфира собирает плагин DeckCraft — одиннадцать стилевых пакетов,
+библиотека раскладок, аудит вёрстки. Нужен Node.js 18+.
+
+```bash
+claude plugin marketplace add buttrimovvv-cell/pressent_caude
+```
+```bash
+claude plugin install deckcraft@deckcraft
+```
+
+Перезапустите Claude Code. Проверить, что Stream Cut его видит:
+
+```bash
+python skills/stream-cut/scripts/slides.py where
+```
+
+Без DeckCraft монтаж работает: слайды соберутся запасным рендером — простые,
+без фирменного стиля.
+
 ## Шаг 5. Видеокарта NVIDIA (необязательно, но ускоряет в 10 раз)
 
 faster-whisper на GPU требует cuBLAS и cuDNN. Они ставятся пакетами:
