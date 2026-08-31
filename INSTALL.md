@@ -73,6 +73,10 @@ pip install faster-whisper pillow
 
 `pillow` нужен для плашек и «карточных» раскладок; без него остальное работает.
 
+Ещё доктор проверит браузер на движке Chromium (Chrome, Edge, Chromium, Brave) —
+им рендерятся слайды. На Windows и macOS он почти всегда уже есть; на «голом»
+Linux-сервере поставьте `sudo apt install chromium-browser`.
+
 ## Шаг 5. Видеокарта NVIDIA (необязательно, но ускоряет в 10 раз)
 
 faster-whisper на GPU требует cuBLAS и cuDNN. Они ставятся пакетами:

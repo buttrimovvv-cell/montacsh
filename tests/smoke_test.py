@@ -200,6 +200,36 @@ def run_all(work):  # noqa: PLR0915 — это тест, линейность т
     r = script("build_layout.py", "--mode", "frame_duo")
     check("CLI отладки работает для frame_*", r.returncode == 0, r.stderr[-120:])
 
+    print("\n2.5 Слайды")
+    if script("make_slide.py", "--check").returncode == 0:
+        slides_spec = os.path.join(work, "slides.json")
+        json.dump([{"name": "s_full", "title": "Четыре уровня владения ИИ",
+                    "bullets": ["Ноль: спрашиваю в чате", "Один: пишу промты",
+                                "Два: собираю скилы", "Три: работаю агентами"],
+                    "zone": "none"},
+                   {"name": "s_zone", "title": "Что закрывает подписка",
+                    "bullets": ["Тариф $200 в месяц", "Токены можно не экономить"],
+                    "zone": "left"}],
+                  open(slides_spec, "w", encoding="utf-8"), ensure_ascii=False)
+        slides_dir = os.path.join(work, "slides")
+        r = script("make_slide.py", "--spec", slides_spec, "--out-dir", slides_dir)
+        made = [os.path.join(slides_dir, f"{n}.png") for n in ("s_full", "s_zone")]
+        check("слайды собираются без DeckCraft",
+              all(os.path.exists(p) for p in made), (r.stdout + r.stderr)[-160:])
+        if all(os.path.exists(p) for p in made):
+            sizes = [tuple(ffprobe(p, "stream=width,height", "v:0")[:2]) for p in made]
+            check("слайды 1920x1080", all(s == ("1920", "1080") for s in sizes), str(sizes))
+            # зона спикера должна остаться пустой: в левой трети только фон
+            out = sh(["ffmpeg", "-hide_banner", "-nostats", "-i", made[1], "-vf",
+                      "crop=640:1080:0:0,signalstats,metadata=print:key=lavfi.signalstats.YMAX",
+                      "-f", "null", "-"]).stderr
+            ymax = max([float(l.split("=")[-1]) for l in out.splitlines()
+                        if "YMAX=" in l] or [255])
+            check("в зоне спикера пусто (слайд не перекроет лицо)", ymax < 48,
+                  f"YMAX={ymax}")
+    else:
+        skip("рендер слайдов", "нет браузера на движке Chromium")
+
     print("\n3. Виды композитной записи")
     r = script("views.py", scenes, "--interval", "2", "--cols", "5", "--rows", "4",
                "--out-dir", os.path.join(work, "views"))

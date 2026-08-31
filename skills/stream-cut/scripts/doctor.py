@@ -27,6 +27,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _common import add_nvidia_dll_dirs, setup_io  # noqa: E402
+from make_slide import find_browser  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "config.json")
@@ -231,6 +232,7 @@ def main():
     checks["ffmpeg"] = have("ffmpeg")
     checks["ffprobe"] = have("ffprobe")
     checks["pillow"] = have_module("PIL")  # плашки и «карточные» раскладки
+    checks["chromium"] = bool(find_browser())  # рендер слайдов make_slide.py
     if backend == "faster-whisper":
         checks["faster-whisper"] = have_module("faster_whisper")
     else:
@@ -247,6 +249,9 @@ def main():
         todo.append(f"ffmpeg/ffprobe: {hint}")
     if not checks["pillow"]:
         todo.append("Pillow (плашки callouts.py и раскладки frame_*): pip install pillow")
+    if not checks["chromium"]:
+        todo.append("браузер на движке Chromium (Chrome/Edge/Chromium) — им "
+                    "make_slide.py рендерит слайды; обычно уже стоит в системе")
     if backend == "faster-whisper" and not checks.get("faster-whisper"):
         todo.append(f"faster-whisper: {install}")
     if backend == "whispercpp" and not checks.get("whisper-cli"):
